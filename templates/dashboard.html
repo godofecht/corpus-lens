@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}} &middot; corpus-lens dashboard</title>
+<meta name="description" content="TF-IDF keywords, rhetorical fingerprints, and cross-paper similarity for all 93 preprints. Browse by paper or by term.">
+<style>
+:root {
+  --bg: #faf7f1; --paper: #fffdf8; --ink: #1a1a1a; --muted: #6b6256;
+  --rule: #d8d2c4; --accent: #2c5f7c; --accent-soft: #b9c9d4;
+  --warm: #b07060; --quote: #4a3a2a;
+  --ok: #3a6e5a; --mid: #a07a30; --bad: #b07060;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: "Iowan Old Style", "Charter", Georgia, serif;
+  font-size: 16px; line-height: 1.5;
+}
+.container { max-width: 1180px; margin: 0 auto; padding: 2.4em 1.6em 4em; }
+header h1 { font-size: 1.6em; margin: 0 0 0.3em; font-weight: 600; }
+header .subtitle { font-size: 1em; font-style: italic; color: var(--muted); margin-bottom: 1.2em; }
+header .crumb { font-size: 0.84em; color: var(--muted); margin-bottom: 0.5em; }
+header .crumb a { color: var(--accent); text-decoration: none; }
+header .crumb a:hover { text-decoration: underline; }
+header .meta { font-size: 0.84em; color: var(--muted); font-variant: small-caps; letter-spacing: 0.05em; margin-bottom: 1.4em; }
+
+.controls {
+  display: flex; flex-wrap: wrap; gap: 0.8em 1em;
+  align-items: center; margin-bottom: 1em;
+  padding-bottom: 0.9em; border-bottom: 1px solid var(--rule);
+}
+.controls label {
+  font-size: 0.8em; color: var(--muted);
+  font-variant: small-caps; letter-spacing: 0.06em; margin-right: 0.4em;
+}
+.controls input[type="search"], .controls select {
+  font-family: "Iowan Old Style", Georgia, serif; font-size: 0.92em;
+  padding: 0.35em 0.6em;
+  border: 1px solid var(--rule); background: var(--paper); color: var(--ink);
+  border-radius: 2px;
+}
+.controls input[type="search"] { width: 260px; }
+.controls select { max-width: 260px; }
+
+.tabs { display: flex; gap: 0.5em; margin-bottom: 1.5em; }
+.tabs button {
+  font-family: "SF Mono", Menlo, monospace; font-size: 0.84em;
+  padding: 0.4em 0.95em; border: 1px solid var(--rule);
+  background: var(--paper); color: var(--muted);
+  cursor: pointer; border-radius: 2px;
+}
+.tabs button.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tabs button:hover { color: var(--accent); }
+.tabs button.active:hover { color: var(--paper); }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* ---- Per-paper view ---- */
+.paper-grid {
+  display: grid; grid-template-columns: 280px 1fr; gap: 1.5em;
+}
+.paper-list {
+  background: var(--paper); border: 1px solid var(--rule);
+  max-height: 80vh; overflow-y: auto;
+}
+.paper-list .paper-item {
+  padding: 0.55em 0.85em; border-bottom: 1px solid var(--rule);
+  cursor: pointer; font-size: 0.9em;
+}
+.paper-list .paper-item:hover { background: rgba(0,0,0,0.03); }
+.paper-list .paper-item.active { background: var(--accent-soft); }
+.paper-list .paper-item .slug {
+  font-family: "SF Mono", Menlo, monospace; font-size: 0.78em;
+  color: var(--accent); display: block;
+}
+.paper-list .paper-item .ttl { color: var(--ink); }
+.paper-list .paper-item .ttl em { color: var(--muted); }
+
+.paper-detail {
+  background: var(--paper); border: 1px solid var(--rule);
+  padding: 1.4em 1.6em; min-height: 80vh;
+}
+.paper-detail h2 { margin: 0 0 0.4em; font-size: 1.2em; font-weight: 600; }
+.paper-detail .ttl-meta {
+  font-family: "SF Mono", Menlo, monospace; font-size: 0.82em;
+  color: var(--muted); margin-bottom: 1.2em;
+}
+.paper-detail .ttl-meta a { color: var(--accent); text-decoration: none; }
+.paper-detail .ttl-meta a:hover { text-decoration: underline; }
+
+.section { margin-bottom: 1.8em; }
+.section h3 {
+  font-size: 0.82em; font-variant: small-caps; letter-spacing: 0.1em;
+  color: var(--muted); margin: 0 0 0.7em; font-weight: 700;
+  border-bottom: 1px solid var(--rule); padding-bottom: 0.4em;
+}
+
+.kw-cloud {
+  display: flex; flex-wrap: wrap; gap: 0.4em;
+}
+.kw {
+  display: inline-block;
+  font-family: "SF Mono", Menlo, monospace; font-size: 0.84em;
+  padding: 0.2em 0.7em; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+.kw:hover { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.kw .n { color: var(--muted); margin-left: 0.4em; font-size: 0.82em; }
+.kw:hover .n { color: var(--paper); }
+.kw.distinct { background: #fff3e6; border-color: #e0c89a; }
+.kw.distinct:hover { background: var(--warm); color: var(--paper); border-color: var(--warm); }
+
+.fingerprint {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.5em;
+}
+.fp-cell {
+  padding: 0.55em 0.75em; background: var(--bg);
+  border: 1px solid var(--rule); border-radius: 2px;
+}
+.fp-cell .lbl {
+  font-size: 0.74em; color: var(--muted);
+  font-variant: small-caps; letter-spacing: 0.06em;
+}
+.fp-cell .val {
+  font-family: "SF Mono", Menlo, monospace; font-size: 1.15em;
+  color: var(--ink); font-weight: 600;
+}
+.fp-cell .ct { font-size: 0.74em; color: var(--muted); margin-left: 0.3em; }
+.fp-cell.high .val { color: var(--warm); }
+.fp-cell.mid .val  { color: var(--mid); }
+
+.bar-chart .row { display: grid; grid-template-columns: 140px 1fr 50px; gap: 0.5em; align-items: center; margin-bottom: 0.3em; }
+.bar-chart .row .lbl { font-size: 0.85em; color: var(--ink); font-family: "SF Mono", Menlo, monospace; }
+.bar-chart .row .bar { height: 12px; background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; }
+.bar-chart .row .bar-fill { height: 100%; background: var(--accent); }
+.bar-chart .row .val { font-family: "SF Mono", Menlo, monospace; font-size: 0.82em; text-align: right; color: var(--muted); }
+
+.similar-list .sim {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 0.35em 0; border-bottom: 1px dotted var(--rule);
+  font-size: 0.92em;
+}
+.similar-list .sim a { color: var(--accent); text-decoration: none; }
+.similar-list .sim a:hover { text-decoration: underline; }
+.similar-list .sim .score { font-family: "SF Mono", Menlo, monospace; font-size: 0.82em; color: var(--muted); }
+
+/* ---- Search-by-term tab ---- */
+#term-results { margin-top: 1em; }
+.term-hit {
+  background: var(--paper); border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent-soft);
+  margin-bottom: 0.5em; padding: 0.7em 1em;
+  display: flex; gap: 1em; align-items: baseline;
+}
+.term-hit .slug { font-family: "SF Mono", Menlo, monospace; font-size: 0.85em; color: var(--accent); min-width: 220px; }
+.term-hit .slug a { color: var(--accent); text-decoration: none; }
+.term-hit .slug a:hover { text-decoration: underline; }
+.term-hit .tf { font-family: "SF Mono", Menlo, monospace; font-size: 0.82em; color: var(--muted); min-width: 90px; }
+.term-hit .ttl { color: var(--ink); flex: 1; font-size: 0.93em; }
+
+/* ---- Leaderboard tab ---- */
+.lb-table {
+  width: 100%; border-collapse: collapse; font-size: 0.92em;
+  background: var(--paper); border: 1px solid var(--rule);
+}
+.lb-table th {
+  background: var(--bg); padding: 0.5em 0.8em; text-align: left;
+  font-variant: small-caps; letter-spacing: 0.06em; color: var(--muted);
+  font-size: 0.82em; font-weight: 700;
+  border-bottom: 1px solid var(--rule);
+  cursor: pointer; user-select: none;
+}
+.lb-table th:hover { color: var(--accent); }
+.lb-table th.sort-asc::after  { content: " \25B2"; opacity: 0.6; }
+.lb-table th.sort-desc::after { content: " \25BC"; opacity: 0.6; }
+.lb-table td {
+  padding: 0.45em 0.8em; border-bottom: 1px dotted var(--rule);
+}
+.lb-table tr:hover { background: rgba(0,0,0,0.02); }
+.lb-table a { color: var(--accent); text-decoration: none; }
+.lb-table a:hover { text-decoration: underline; }
+.lb-table td.num { font-family: "SF Mono", Menlo, monospace; text-align: right; }
+.lb-table td.slug { font-family: "SF Mono", Menlo, monospace; font-size: 0.86em; }
+
+.empty {
+  text-align: center; padding: 2em 0; color: var(--muted);
+  font-style: italic;
+}
+
+.about {
+  margin-top: 2.5em; padding: 1.2em 1.4em;
+  background: var(--paper); border: 1px solid var(--rule);
+  border-top: 3px solid var(--accent);
+  font-size: 0.9em;
+}
+.about h2 { font-size: 0.84em; font-variant: small-caps; letter-spacing: 0.1em;
+  color: var(--muted); margin: 0 0 0.6em; font-weight: 700; }
+.about p { margin: 0.4em 0; }
+.about code {
+  font-family: "SF Mono", Menlo, monospace; font-size: 0.86em;
+  background: rgba(0,0,0,0.04); padding: 0.05em 0.4em; border-radius: 2px;
+}
+.about ul { margin: 0.5em 0; padding-left: 1.4em; }
+
+footer {
+  text-align: center; margin-top: 3em;
+  font-size: 0.82em; color: var(--muted);
+}
+footer a { color: var(--accent); text-decoration: none; }
+
+/* ---- Plots ---- */
+.plot-controls {
+  display: flex; flex-wrap: wrap; gap: 0.6em 1em;
+  align-items: center; margin-bottom: 1em;
+}
+.plot-controls .opt {
+  display: flex; align-items: center; gap: 0.4em;
+}
+.plot-card {
+  background: var(--paper); border: 1px solid var(--rule);
+  padding: 1.2em 1.3em; margin-bottom: 1.5em;
+}
+.plot-card .plot-title {
+  font-size: 1em; font-weight: 600; margin: 0 0 0.25em;
+}
+.plot-card .plot-sub {
+  font-size: 0.85em; color: var(--muted); font-style: italic;
+  margin-bottom: 0.7em;
+}
+.scatter-svg { width: 100%; height: 460px; display: block; }
+.scatter-svg .gridline { stroke: var(--rule); stroke-dasharray: 2 3; stroke-width: 0.5; }
+.scatter-svg .axis-line { stroke: var(--ink); stroke-width: 0.8; }
+.scatter-svg .axis-label {
+  font-family: "Iowan Old Style", Georgia, serif; font-size: 12px;
+  fill: var(--ink); font-style: italic;
+}
+.scatter-svg .tick-text {
+  font-family: "SF Mono", Menlo, monospace; font-size: 10px;
+  fill: var(--muted);
+}
+.scatter-svg .point {
+  fill: var(--accent); fill-opacity: 0.55;
+  stroke: var(--accent); stroke-width: 1;
+  cursor: pointer;
+  transition: fill-opacity 0.15s, r 0.15s;
+}
+.scatter-svg .point:hover { fill-opacity: 1; }
+.scatter-svg .point.comparison {
+  fill: var(--warm); fill-opacity: 0.85;
+  stroke: var(--quote); stroke-width: 1.5;
+}
+.scatter-svg .point.self {
+  fill: var(--ink); fill-opacity: 0.95;
+  stroke: var(--ink); stroke-width: 1.5;
+}
+.scatter-svg .label {
+  font-family: "SF Mono", Menlo, monospace; font-size: 10px;
+  fill: var(--quote);
+}
+.scatter-svg .label.comparison { fill: var(--warm); font-weight: 600; }
+.scatter-svg .label.self { fill: var(--ink); font-weight: 700; }
+.scatter-svg .legend-text {
+  font-family: "SF Mono", Menlo, monospace; font-size: 10px;
+  fill: var(--muted); font-variant: small-caps; letter-spacing: 0.04em;
+}
+
+.tooltip {
+  position: absolute; pointer-events: none;
+  background: var(--ink); color: var(--paper);
+  font-family: "SF Mono", Menlo, monospace; font-size: 11px;
+  padding: 0.4em 0.7em; border-radius: 2px;
+  white-space: nowrap; z-index: 100;
+  opacity: 0; transition: opacity 0.1s;
+}
+.tooltip.visible { opacity: 0.96; }
+.tooltip .tt-title { color: var(--paper); font-weight: 600; }
+.tooltip .tt-meta { color: var(--accent-soft); font-size: 10px; }
+
+.bar-rows { display: flex; flex-direction: column; gap: 0.35em; }
+.bar-rows .row {
+  display: grid; grid-template-columns: 220px 1fr 60px;
+  gap: 0.6em; align-items: center; font-size: 0.88em;
+}
+.bar-rows .row .name { color: var(--ink); font-family: "SF Mono", Menlo, monospace; font-size: 0.82em; }
+.bar-rows .row .name.self { color: var(--ink); font-weight: 700; }
+.bar-rows .row .name.comparison { color: var(--warm); font-weight: 600; }
+.bar-rows .row .bar { height: 18px; background: var(--bg); border: 1px solid var(--rule); border-radius: 2px; overflow: hidden; position: relative; }
+.bar-rows .row .bar-fill { height: 100%; background: var(--accent); transition: width 0.25s; }
+.bar-rows .row .bar-fill.self { background: var(--ink); }
+.bar-rows .row .bar-fill.comparison { background: var(--warm); }
+.bar-rows .row .val { font-family: "SF Mono", Menlo, monospace; font-size: 0.82em; color: var(--muted); text-align: right; }
+
+.hist-svg { width: 100%; height: 240px; display: block; }
+.hist-svg .bar { fill: var(--accent); fill-opacity: 0.6; }
+.hist-svg .bar.self { fill: var(--ink); }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="crumb"><span style="color: var(--muted);">{{BRAND}}</span> &middot; </div>
+  <h1>{{TITLE}} &middot; corpus analysis</h1>
+  <div class="subtitle">TF-IDF keywords, rhetorical fingerprints, and cross-paper similarity across the corpus.</div>
+  <div class="meta">stdlib only &middot; keywords &middot; bigrams &middot; rhetorical density &middot; paper similarity</div>
+</header>
+
+<div class="tabs">
+  <button data-tab="paper" class="active">Per-paper</button>
+  <button data-tab="map">Map</button>
+  <button data-tab="network">Network</button>
+  <button data-tab="timeline">Timeline</button>
+  <button data-tab="plots">Plots</button>
+  <button data-tab="heatmap">Heatmap</button>
+  <button data-tab="compare">Compare</button>
+  <button data-tab="term">Search by term</button>
+  <button data-tab="leaderboard">Leaderboard</button>
+</div>
+
+<div id="tab-paper" class="tab-pane active">
+  <div class="paper-grid">
+    <div class="paper-list" id="paper-list"></div>
+    <div class="paper-detail" id="paper-detail">
+      <div class="empty">Loading&hellip;</div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-map" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Corpus map &middot; nonlinear embedding of the corpus</div>
+    <div class="plot-sub">TF-IDF vectors (top-30 distinctive keywords per paper, union vocabulary, L2 normalised) projected to 2D. Each dot is a paper; nearby dots use similar vocabulary. PaCMAP preserves both local and global structure; UMAP biases toward local structure; PCA is the linear baseline.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>method</label><select id="mmethod">
+        <option value="pacmap">PaCMAP</option>
+        <option value="umap">UMAP</option>
+        <option value="pca">PCA (baseline)</option>
+      </select></div>
+      <div class="opt"><label>colour by</label><select id="mcolor">
+        <option value="programme">programme</option>
+        <option value="maturity">maturity</option>
+        <option value="year">year</option>
+      </select></div>
+      <div class="opt"><label>size by</label><select id="msize">
+        <option value="tokens">tokens (paper length)</option>
+        <option value="uniform">uniform</option>
+      </select></div>
+      <div class="opt"><label><input type="checkbox" id="mlabels" checked> show labels</label></div>
+    </div>
+    <div style="position: relative;">
+      <svg id="mapsvg" viewBox="0 0 1080 640" style="width: 100%; height: 640px; display: block;"></svg>
+      <div id="map-tooltip" class="tooltip"></div>
+    </div>
+    <div style="margin-top: 0.7em; font-size: 0.82em; color: var(--muted); font-style: italic;">
+      Click any dot to open the per-paper view. The clusters that emerge here are <em>empirical</em> &ndash; they don't know about programme assignments. When a programme's colour clusters tightly, the editorial decomposition matches the vocabulary structure; where colours interleave, the vocabulary cuts the corpus differently than the programmes do.
+    </div>
+  </div>
+</div>
+
+<div id="tab-network" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Similarity network &middot; force-directed graph</div>
+    <div class="plot-sub">Each paper is a node, sized by token count, coloured by programme. An edge connects two papers when one is in the other's top-k most-similar list (by cosine on top-30 TF-IDF). Larger k &rarr; denser graph. Drag any node to reposition.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>top-k similar</label><select id="nedges">
+        <option value="3">3</option><option value="5" selected>5</option><option value="8">8</option>
+      </select></div>
+      <div class="opt"><label>colour by</label><select id="ncolor">
+        <option value="programme">programme</option>
+        <option value="maturity">maturity</option>
+      </select></div>
+      <div class="opt"><label>min similarity</label><select id="nthreshold">
+        <option value="0">no threshold</option>
+        <option value="0.1">&ge; 0.10</option>
+        <option value="0.2" selected>&ge; 0.20</option>
+        <option value="0.3">&ge; 0.30</option>
+      </select></div>
+      <div class="opt"><label><input type="checkbox" id="nlabels"> show labels</label></div>
+      <div class="opt"><button id="nresim" type="button" style="padding: 0.35em 0.85em; font-family: 'SF Mono', Menlo, monospace; font-size: 0.82em; border: 1px solid var(--accent); background: var(--paper); color: var(--accent); cursor: pointer; border-radius: 2px;">restart layout</button></div>
+    </div>
+    <div style="position: relative;">
+      <svg id="netsvg" viewBox="0 0 1080 700" style="width: 100%; height: 700px; display: block;"></svg>
+      <div id="net-tooltip" class="tooltip"></div>
+    </div>
+    <div id="net-stats" style="margin-top: 0.7em; font-size: 0.82em; color: var(--muted); font-family: 'SF Mono', Menlo, monospace;"></div>
+  </div>
+</div>
+
+<div id="tab-timeline" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Two-year publication timeline</div>
+    <div class="plot-sub">Each marker is a paper. Horizontal axis: date. Vertical lanes: programme. Marker size: token count. Hover for details, click to open.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>size by</label><select id="tsize">
+        <option value="tokens">tokens</option>
+        <option value="hedging_per_1k">hedging density</option>
+        <option value="theoretical_per_1k">theoretical density</option>
+        <option value="empirical_per_1k">empirical density</option>
+        <option value="uniform">uniform</option>
+      </select></div>
+      <div class="opt"><label><input type="checkbox" id="tlabels"> show labels</label></div>
+    </div>
+    <div style="position: relative;">
+      <svg id="timesvg" viewBox="0 0 1080 640" style="width: 100%; height: 640px; display: block;"></svg>
+      <div id="time-tooltip" class="tooltip"></div>
+    </div>
+    <div id="time-stats" style="margin-top: 0.7em; font-size: 0.82em; color: var(--muted); font-family: 'SF Mono', Menlo, monospace;"></div>
+  </div>
+</div>
+
+<div id="tab-heatmap" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Programme &times; rhetorical dimension heatmap</div>
+    <div class="plot-sub">Mean density (per 1k tokens) of each rhetorical marker within each programme. Cell colour intensity is the value; cell text shows the number. Hover for the per-cell sample size; click a programme name to filter the per-paper view.</div>
+    <div id="heatmap-table" class="plot-card" style="margin: 0; padding: 0; border: none;"></div>
+  </div>
+
+  <div class="plot-card">
+    <div class="plot-title">Distinctive vocabulary fingerprint per programme</div>
+    <div class="plot-sub">Top 8 most-distinctive (df &le; 3) keywords aggregated within each programme. These are the words the editorial decomposition agrees should anchor each programme; they are what would <em>fingerprint</em> any new paper into that programme.</div>
+    <div id="prog-fingerprint" class="bar-rows"></div>
+  </div>
+</div>
+
+<div id="tab-plots" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Fingerprint scatter</div>
+    <div class="plot-sub">Each dot is a paper. Pick any two rhetorical-density axes to see how the corpus distributes.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>x</label><select id="sx"></select></div>
+      <div class="opt"><label>y</label><select id="sy"></select></div>
+      <div class="opt"><label>colour by</label><select id="sc">
+        <option value="programme">programme</option>
+        <option value="maturity">maturity</option>
+        <option value="none">none</option>
+      </select></div>
+      <div class="opt"><label><input type="checkbox" id="sov" checked> overlay comparisons</label></div>
+    </div>
+    <div style="position: relative;">
+      <svg id="scatter" class="scatter-svg" viewBox="0 0 900 460"></svg>
+      <div id="tooltip" class="tooltip"></div>
+    </div>
+  </div>
+
+  <div class="plot-card">
+    <div class="plot-title">Distribution of paper lengths</div>
+    <div class="plot-sub">Token counts across the 93 preprints.</div>
+    <svg id="hist" class="hist-svg" viewBox="0 0 900 240"></svg>
+  </div>
+
+  <div class="plot-card">
+    <div class="plot-title">Programme-level rhetorical fingerprint</div>
+    <div class="plot-sub">Mean density per 1k words within each programme. Pick the dimension.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>metric</label><select id="pmetric"></select></div>
+    </div>
+    <div id="prog-bars" class="bar-rows"></div>
+  </div>
+</div>
+
+<div id="tab-compare" class="tab-pane">
+  <div class="plot-card">
+    <div class="plot-title">Our corpus vs external baselines</div>
+    <div class="plot-sub">Recent arxiv-category samples and high-impact authors fetched via the arxiv API. Same fingerprint computation applied to all.</div>
+    <div class="plot-controls">
+      <div class="opt"><label>metric</label><select id="cmetric"></select></div>
+    </div>
+    <div id="compare-bars" class="bar-rows"></div>
+  </div>
+
+  <div class="plot-card">
+    <div class="plot-title">Per-axis comparison</div>
+    <div class="plot-sub">All four core rhetorical dimensions side by side. Our corpus highlighted.</div>
+    <div id="compare-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5em;"></div>
+  </div>
+</div>
+
+<div id="tab-term" class="tab-pane">
+  <div class="controls">
+    <span><label>term</label><input type="search" id="q-term" placeholder="e.g. metastable, attractor, Koopman, perturbation..." autocomplete="off"></span>
+    <span style="font-size: 0.84em; color: var(--muted);" id="q-status">type to search the corpus vocabulary (16,937 terms)</span>
+  </div>
+  <div id="term-results"></div>
+</div>
+
+<div id="tab-leaderboard" class="tab-pane">
+  <div class="controls">
+    <span><label>metric</label><select id="lb-metric">
+      <option value="tokens">tokens</option>
+      <option value="hedging_per_1k">hedging density (per 1k)</option>
+      <option value="assertion_per_1k">assertion density (per 1k)</option>
+      <option value="empirical_per_1k">empirical density (per 1k)</option>
+      <option value="theoretical_per_1k">theoretical density (per 1k)</option>
+      <option value="critical_per_1k">critical density (per 1k)</option>
+      <option value="quant_per_1k">quantitative density (per 1k)</option>
+    </select></span>
+  </div>
+  <table class="lb-table" id="lb-table">
+    <thead><tr>
+      <th data-sort="rank">#</th>
+      <th data-sort="slug">paper</th>
+      <th data-sort="title">title</th>
+      <th data-sort="metric" class="sort-desc">value</th>
+    </tr></thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<section class="about">
+  <h2>Method</h2>
+  <p>For each paper, we extract plain text from <code>paper.html</code> (dropping <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, <code>&lt;pre&gt;</code>, <code>&lt;code&gt;</code>, the auto-injected enhancement panels, and the <code>References</code> section). Then:</p>
+  <ul>
+    <li><strong>TF-IDF keywords</strong> &ndash; top-20 distinctive terms per paper using <code>log((N+1)/(df+1)) + 1</code> for IDF.</li>
+    <li><strong>Distinctive keywords</strong> &ndash; subset of the above with <code>df &le; 3</code> (used by &le; 3 papers total).</li>
+    <li><strong>Top bigrams</strong> &ndash; two-word phrases ranked by raw frequency, stopwords removed.</li>
+    <li><strong>Rhetorical fingerprint</strong> &ndash; per-1000-word density of:
+      <em>hedging</em> (may, might, could, presumably, plausibly, suggests, &hellip;),
+      <em>assertion</em> (proves, establishes, demonstrates, definitively, &hellip;),
+      <em>empirical</em> (experiment, dataset, observe, baseline, &hellip;),
+      <em>theoretical</em> (theorem, lemma, proof, axiom, corollary, &hellip;),
+      <em>critical</em> (refutes, contradicts, fails, mistaken, &hellip;), and
+      <em>quantitative</em> (numbers with units).
+    </li>
+    <li><strong>Paper similarity</strong> &ndash; cosine of TF-IDF top-30 keyword vectors. Top-5 most-similar papers per paper.</li>
+    <li><strong>Inverted keyword index</strong> &ndash; for the top 2000 corpus terms, which papers use each one and how much.</li>
+  </ul>
+  <p>Source: <code>tools/corpus_analyze.py</code>. Stdlib-only; no <code>sklearn</code> or external models. Run on demand; output in <code>assets/corpus_analysis.json</code> &middot; <code>corpus_keyword_index.json</code> &middot; <code>corpus_similarity.json</code>.</p>
+</section>
+
+<footer>
+  Generated by <a href="https://github.com/godofecht/corpus-lens" target="_blank" rel="noopener">corpus-lens</a>.
+</footer>
+
+</div>
+
+<script>
+(function () {
+  var data = null, sim = null, index = null;
+  var curSlug = null;
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];
+    });
+  }
+
+  function setTab(name) {
+    document.querySelectorAll(".tabs button").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === name);
+    });
+    document.querySelectorAll(".tab-pane").forEach(function (p) {
+      p.classList.toggle("active", p.id === "tab-" + name);
+    });
+  }
+  document.querySelectorAll(".tabs button").forEach(function (b) {
+    b.addEventListener("click", function () { setTab(b.getAttribute("data-tab")); });
+  });
+
+  function renderPaperList(filter) {
+    var el = document.getElementById("paper-list");
+    var slugs = Object.keys(data.papers).sort(function (a, b) {
+      return data.papers[a].meta.title.localeCompare(data.papers[b].meta.title);
+    });
+    if (filter) {
+      var f = filter.toLowerCase();
+      slugs = slugs.filter(function (s) {
+        var m = data.papers[s].meta;
+        return s.toLowerCase().indexOf(f) !== -1 || (m.title || "").toLowerCase().indexOf(f) !== -1;
+      });
+    }
+    el.innerHTML = "";
+    slugs.forEach(function (slug) {
+      var m = data.papers[slug].meta;
+      var item = document.createElement("div");
+      item.className = "paper-item" + (slug === curSlug ? " active" : "");
+      item.innerHTML = '<span class="slug">' + esc(slug) + '</span>' +
+                       '<span class="ttl">' + esc(m.title) + '</span>';
+      item.addEventListener("click", function () { selectPaper(slug); });
+      el.appendChild(item);
+    });
+  }
+
+  function densityCellClass(v) {
+    if (v >= 8) return "fp-cell high";
+    if (v >= 4) return "fp-cell mid";
+    return "fp-cell";
+  }
+
+  function selectPaper(slug) {
+    curSlug = slug;
+    document.querySelectorAll(".paper-item").forEach(function (it) {
+      it.classList.toggle("active", it.querySelector(".slug").textContent === slug);
+    });
+    var p = data.papers[slug];
+    if (!p) return;
+    var fp = p.fingerprint;
+    var detail = document.getElementById("paper-detail");
+
+    function kwCloud(arr, distinctClass) {
+      return arr.map(function (k) {
+        return '<a class="kw' + (distinctClass ? ' distinct' : '') + '" data-term="' + esc(k.term || k.phrase) +
+               '" href="#">' + esc(k.term || k.phrase) +
+               (k.tf != null ? '<span class="n">' + k.tf + '</span>' :
+                (k.n != null ? '<span class="n">' + k.n + '</span>' : '')) + '</a>';
+      }).join(" ");
+    }
+
+    function fpCell(label, key, ct) {
+      var v = fp[key] || 0;
+      return '<div class="' + densityCellClass(v) + '">' +
+             '<div class="lbl">' + esc(label) + '</div>' +
+             '<div class="val">' + v.toFixed(2) + (ct != null ? '<span class="ct">' + ct + ' tot</span>' : '') + '</div>' +
+             '</div>';
+    }
+
+    var similarHtml = "";
+    var simList = sim[slug] || [];
+    if (simList.length) {
+      similarHtml = '<div class="similar-list">' + simList.map(function (s) {
+        var tgt = data.papers[s.slug];
+        return '<div class="sim"><a href="#" data-target="' + esc(s.slug) + '">' +
+               esc(tgt ? tgt.meta.title : s.slug) +
+               ' <span style="font-size: 0.78em; color: var(--muted);">(' + esc(s.slug) + ')</span></a>' +
+               '<span class="score">cosine ' + s.score.toFixed(3) + '</span></div>';
+      }).join("") + '</div>';
+    } else {
+      similarHtml = '<div class="empty">No similar papers computed.</div>';
+    }
+
+    detail.innerHTML =
+      '<h2>' + esc(p.meta.title) + '</h2>' +
+      '<div class="ttl-meta">' +
+        '<a href="' + esc(slug) + '/paper.html" target="_blank" rel="noopener">' + esc(slug) + '/paper.html</a>' +
+        ' &middot; ' + esc(p.meta.category || "uncategorized") +
+        (p.meta.maturity ? ' &middot; ' + esc(p.meta.maturity) : '') +
+        (p.meta.date_iso ? ' &middot; ' + esc(p.meta.date_iso) : '') +
+        ' &middot; ' + fp.tokens.toLocaleString() + ' tokens' +
+      '</div>' +
+      '<div class="section">' +
+        '<h3>Top keywords (TF-IDF)</h3>' +
+        '<div class="kw-cloud">' + kwCloud(p.keywords.slice(0, 20)) + '</div>' +
+      '</div>' +
+      (p.distinctive.length ? '<div class="section">' +
+        '<h3>Distinctive keywords (used by &le; 3 papers)</h3>' +
+        '<div class="kw-cloud">' + kwCloud(p.distinctive, true) + '</div>' +
+      '</div>' : '') +
+      (p.bigrams.length ? '<div class="section">' +
+        '<h3>Top bigrams</h3>' +
+        '<div class="kw-cloud">' + kwCloud(p.bigrams) + '</div>' +
+      '</div>' : '') +
+      '<div class="section">' +
+        '<h3>Rhetorical fingerprint (per 1000 words)</h3>' +
+        '<div class="fingerprint">' +
+          fpCell("hedging",     "hedging_per_1k", fp.hedging_count) +
+          fpCell("assertion",   "assertion_per_1k", fp.assertion_count) +
+          fpCell("empirical",   "empirical_per_1k", fp.empirical_count) +
+          fpCell("theoretical", "theoretical_per_1k", fp.theoretical_count) +
+          fpCell("critical",    "critical_per_1k", fp.critical_count) +
+          fpCell("quantitative","quant_per_1k") +
+        '</div>' +
+      '</div>' +
+      '<div class="section">' +
+        '<h3>Most similar papers (cosine on top-30 TF-IDF)</h3>' +
+        similarHtml +
+      '</div>';
+
+    // Wire up the keyword chips to search-by-term
+    detail.querySelectorAll(".kw[data-term]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        setTab("term");
+        var term = a.getAttribute("data-term");
+        document.getElementById("q-term").value = term;
+        renderTermResults(term);
+      });
+    });
+    detail.querySelectorAll("a[data-target]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        selectPaper(a.getAttribute("data-target"));
+      });
+    });
+  }
+
+  function renderTermResults(term) {
+    var results = document.getElementById("term-results");
+    var status = document.getElementById("q-status");
+    var t = (term || "").trim().toLowerCase();
+    if (!t) {
+      results.innerHTML = "";
+      status.textContent = "type to search the corpus vocabulary";
+      return;
+    }
+    // Multi-word? Try exact bigram match by also searching paper-level bigrams.
+    var hits = [];
+    if (index[t]) {
+      hits = index[t].map(function (h) {
+        return { slug: h.slug, tf: h.tf, kind: "term" };
+      });
+    }
+    // Substring match across vocab for hint
+    var related = [];
+    if (!hits.length || t.length < 4) {
+      var keys = Object.keys(index);
+      for (var i = 0; i < keys.length && related.length < 10; i++) {
+        if (keys[i].indexOf(t) !== -1 && keys[i] !== t) related.push(keys[i]);
+      }
+    }
+    if (!hits.length) {
+      results.innerHTML = '<div class="empty">No exact match for <code>' + esc(t) + '</code>.' +
+        (related.length ? ' Related terms: ' + related.map(function (r) {
+          return '<a href="#" class="related-link" data-term="' + esc(r) + '">' + esc(r) + '</a>';
+        }).join(", ") : '') + '</div>';
+      status.textContent = "0 papers contain '" + t + "'";
+      results.querySelectorAll(".related-link").forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          var newT = a.getAttribute("data-term");
+          document.getElementById("q-term").value = newT;
+          renderTermResults(newT);
+        });
+      });
+      return;
+    }
+    hits.sort(function (a, b) { return b.tf - a.tf; });
+    status.textContent = hits.length + " papers use '" + t + "' (sorted by raw frequency)";
+    results.innerHTML = hits.map(function (h) {
+      var p = data.papers[h.slug];
+      var title = p ? p.meta.title : h.slug;
+      return '<div class="term-hit">' +
+        '<span class="slug"><a href="#" data-jump="' + esc(h.slug) + '">' + esc(h.slug) + '</a></span>' +
+        '<span class="tf">tf=' + h.tf + '</span>' +
+        '<span class="ttl">' + esc(title) + '</span>' +
+        '</div>';
+    }).join("");
+    results.querySelectorAll('a[data-jump]').forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        setTab("paper");
+        selectPaper(a.getAttribute("data-jump"));
+      });
+    });
+  }
+  document.getElementById("q-term").addEventListener("input", function (e) {
+    renderTermResults(e.target.value);
+  });
+
+  // ---- Leaderboard ----
+  function renderLeaderboard() {
+    var metric = document.getElementById("lb-metric").value;
+    var rows = Object.keys(data.papers).map(function (slug) {
+      var p = data.papers[slug];
+      var v = (metric === "tokens") ? p.meta.tokens : (p.fingerprint[metric] || 0);
+      return { slug: slug, title: p.meta.title, v: v };
+    });
+    rows.sort(function (a, b) { return b.v - a.v; });
+    var tbody = document.querySelector("#lb-table tbody");
+    tbody.innerHTML = rows.map(function (r, i) {
+      return '<tr>' +
+        '<td class="num">' + (i + 1) + '</td>' +
+        '<td class="slug"><a href="#" data-jump="' + esc(r.slug) + '">' + esc(r.slug) + '</a></td>' +
+        '<td>' + esc(r.title) + '</td>' +
+        '<td class="num">' + r.v.toLocaleString(undefined, { maximumFractionDigits: 2 }) + '</td>' +
+        '</tr>';
+    }).join("");
+    tbody.querySelectorAll('a[data-jump]').forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        setTab("paper");
+        selectPaper(a.getAttribute("data-jump"));
+      });
+    });
+  }
+  document.getElementById("lb-metric").addEventListener("change", renderLeaderboard);
+
+  // ---- Plots ----
+  var METRICS = [
+    { k: "tokens",             label: "tokens" },
+    { k: "hedging_per_1k",     label: "hedging density" },
+    { k: "assertion_per_1k",   label: "assertion density" },
+    { k: "empirical_per_1k",   label: "empirical density" },
+    { k: "theoretical_per_1k", label: "theoretical density" },
+    { k: "critical_per_1k",    label: "critical density" },
+    { k: "quant_per_1k",       label: "quantitative density" },
+  ];
+  function populateMetricSelects() {
+    ["sx", "sy", "pmetric", "cmetric"].forEach(function (id) {
+      var s = document.getElementById(id);
+      s.innerHTML = METRICS.map(function (m) {
+        return '<option value="' + m.k + '">' + m.label + '</option>';
+      }).join("");
+    });
+    document.getElementById("sx").value = "empirical_per_1k";
+    document.getElementById("sy").value = "theoretical_per_1k";
+    document.getElementById("pmetric").value = "theoretical_per_1k";
+    document.getElementById("cmetric").value = "theoretical_per_1k";
+  }
+  function paperValue(p, key) {
+    return (key === "tokens") ? p.meta.tokens : (p.fingerprint[key] || 0);
+  }
+  function programmeOf(p) {
+    var c = (p.meta.category || "").split(" ")[0];
+    return c || "uncat";
+  }
+  // Color palette for programmes
+  var PROG_PALETTE = ["#2c5f7c", "#3a6e5a", "#a07a30", "#b07060", "#5a8aaa",
+                      "#7a6b9a", "#6a9a7a", "#aa6a4a", "#4a8aaa", "#9a8a4a",
+                      "#7a4a6a", "#4a6a8a", "#6b6256"];
+  var progColors = {};
+  function progColor(prog) {
+    if (!(prog in progColors)) {
+      progColors[prog] = PROG_PALETTE[Object.keys(progColors).length % PROG_PALETTE.length];
+    }
+    return progColors[prog];
+  }
+
+  function drawScatter() {
+    var svg = document.getElementById("scatter");
+    var xKey = document.getElementById("sx").value;
+    var yKey = document.getElementById("sy").value;
+    var colourBy = document.getElementById("sc").value;
+    var overlay = document.getElementById("sov").checked;
+    var W = 900, H = 460, M = { t: 24, r: 16, b: 56, l: 70 };
+    var slugs = Object.keys(data.papers);
+    var xs = slugs.map(function (s) { return paperValue(data.papers[s], xKey); });
+    var ys = slugs.map(function (s) { return paperValue(data.papers[s], yKey); });
+    var compPoints = (overlay && comparison) ? comparison.map(function (c) {
+      return {
+        label: c.label, kind: c.kind,
+        x: (xKey === "tokens") ? c.total_tokens : (c.fingerprint[xKey] || 0),
+        y: (yKey === "tokens") ? c.total_tokens : (c.fingerprint[yKey] || 0),
+      };
+    }) : [];
+
+    var allX = xs.concat(compPoints.map(function (p) { return p.x; }));
+    var allY = ys.concat(compPoints.map(function (p) { return p.y; }));
+    var xmin = Math.min.apply(null, allX), xmax = Math.max.apply(null, allX);
+    var ymin = Math.min.apply(null, allY), ymax = Math.max.apply(null, allY);
+    if (xmin === xmax) { xmin -= 1; xmax += 1; }
+    if (ymin === ymax) { ymin -= 1; ymax += 1; }
+    var padX = (xmax - xmin) * 0.05; xmin -= padX; xmax += padX;
+    var padY = (ymax - ymin) * 0.05; ymin -= padY; ymax += padY;
+    function sx(x) { return M.l + (x - xmin) / (xmax - xmin) * (W - M.l - M.r); }
+    function sy(y) { return H - M.b - (y - ymin) / (ymax - ymin) * (H - M.t - M.b); }
+
+    var parts = [];
+    // Gridlines + ticks
+    var nT = 5;
+    for (var i = 0; i <= nT; i++) {
+      var fx = xmin + (xmax - xmin) * i / nT;
+      var fy = ymin + (ymax - ymin) * i / nT;
+      parts.push('<line class="gridline" x1="' + sx(fx) + '" y1="' + M.t + '" x2="' + sx(fx) + '" y2="' + (H - M.b) + '"/>');
+      parts.push('<line class="gridline" x1="' + M.l + '" y1="' + sy(fy) + '" x2="' + (W - M.r) + '" y2="' + sy(fy) + '"/>');
+      parts.push('<text class="tick-text" x="' + sx(fx) + '" y="' + (H - M.b + 16) + '" text-anchor="middle">' + fx.toFixed(2) + '</text>');
+      parts.push('<text class="tick-text" x="' + (M.l - 8) + '" y="' + (sy(fy) + 3) + '" text-anchor="end">' + fy.toFixed(2) + '</text>');
+    }
+    // Axes
+    parts.push('<line class="axis-line" x1="' + M.l + '" y1="' + (H - M.b) + '" x2="' + (W - M.r) + '" y2="' + (H - M.b) + '"/>');
+    parts.push('<line class="axis-line" x1="' + M.l + '" y1="' + M.t + '" x2="' + M.l + '" y2="' + (H - M.b) + '"/>');
+    parts.push('<text class="axis-label" x="' + (W / 2) + '" y="' + (H - 12) + '" text-anchor="middle">' + esc(metricLabel(xKey)) + '</text>');
+    parts.push('<text class="axis-label" x="' + 16 + '" y="' + (H / 2) + '" text-anchor="middle" transform="rotate(-90 16 ' + (H / 2) + ')">' + esc(metricLabel(yKey)) + '</text>');
+
+    // Paper points
+    var legendItems = {};
+    slugs.forEach(function (slug, i) {
+      var p = data.papers[slug];
+      var prog = programmeOf(p);
+      var col = (colourBy === "programme") ? progColor(prog) :
+                (colourBy === "maturity") ? maturityColor(p.meta.maturity) : "var(--accent)";
+      legendItems[prog] = col;
+      parts.push('<circle class="point" cx="' + sx(xs[i]) + '" cy="' + sy(ys[i]) +
+                 '" r="4.2" fill="' + col + '" data-slug="' + esc(slug) + '"/>');
+    });
+    // Comparison overlay
+    if (compPoints.length) {
+      compPoints.forEach(function (c) {
+        var cls = (c.kind === "self") ? "self" : "comparison";
+        parts.push('<circle class="point ' + cls + '" cx="' + sx(c.x) + '" cy="' + sy(c.y) +
+                   '" r="' + (c.kind === "self" ? 8 : 6) + '" data-comp="' + esc(c.label) + '"/>');
+        parts.push('<text class="label ' + cls + '" x="' + (sx(c.x) + 10) + '" y="' + (sy(c.y) + 4) + '">' + esc(c.label) + '</text>');
+      });
+    }
+    // Legend (programme colors)
+    var legend = Object.keys(legendItems).sort();
+    legend.forEach(function (k, i) {
+      var ly = M.t + 8 + i * 16;
+      parts.push('<rect x="' + (W - M.r - 150) + '" y="' + (ly - 8) + '" width="10" height="10" fill="' + legendItems[k] + '"/>');
+      parts.push('<text class="legend-text" x="' + (W - M.r - 134) + '" y="' + ly + '">' + esc(k) + '</text>');
+    });
+    svg.innerHTML = parts.join("");
+    // Tooltips
+    var tip = document.getElementById("tooltip");
+    svg.querySelectorAll(".point").forEach(function (el) {
+      el.addEventListener("mouseenter", function (ev) {
+        var slug = el.getAttribute("data-slug");
+        var comp = el.getAttribute("data-comp");
+        if (slug) {
+          var p = data.papers[slug];
+          tip.innerHTML = '<div class="tt-title">' + esc(p.meta.title) + '</div>' +
+            '<div class="tt-meta">' + esc(slug) + ' &middot; ' + esc(p.meta.category || "?") + '</div>' +
+            '<div class="tt-meta">' + metricLabel(xKey) + ' = ' + paperValue(p, xKey).toFixed(2) +
+            ' &middot; ' + metricLabel(yKey) + ' = ' + paperValue(p, yKey).toFixed(2) + '</div>';
+        } else if (comp) {
+          tip.innerHTML = '<div class="tt-title">' + esc(comp) + '</div>' +
+            '<div class="tt-meta">comparison baseline</div>';
+        }
+        tip.classList.add("visible");
+      });
+      el.addEventListener("mousemove", function (ev) {
+        var rect = svg.getBoundingClientRect();
+        var x = ev.clientX - rect.left;
+        var y = ev.clientY - rect.top;
+        var contRect = svg.parentElement.getBoundingClientRect();
+        tip.style.left = (ev.clientX - contRect.left + 12) + "px";
+        tip.style.top = (ev.clientY - contRect.top + 12) + "px";
+      });
+      el.addEventListener("mouseleave", function () { tip.classList.remove("visible"); });
+      el.addEventListener("click", function () {
+        var slug = el.getAttribute("data-slug");
+        if (slug) { setTab("paper"); selectPaper(slug); }
+      });
+    });
+  }
+  function metricLabel(k) {
+    for (var i = 0; i < METRICS.length; i++) if (METRICS[i].k === k) return METRICS[i].label;
+    return k;
+  }
+  function maturityColor(m) {
+    var map = { "preprint": "#2c5f7c", "engineering": "#a07a30", "methodology": "#3a6e5a",
+                "philosophy": "#7a6b9a", "synthesis": "#5a8aaa", "empirical": "#b07060", "theorem": "#3a6e5a" };
+    return map[m] || "#6b6256";
+  }
+
+  function drawHist() {
+    var svg = document.getElementById("hist");
+    var values = Object.keys(data.papers).map(function (s) { return data.papers[s].meta.tokens; });
+    values.sort(function (a, b) { return a - b; });
+    var W = 900, H = 240, M = { t: 12, r: 16, b: 36, l: 50 };
+    var lo = 0, hi = values[values.length - 1];
+    var nBins = 24;
+    var bins = new Array(nBins).fill(0);
+    var w = (hi - lo) / nBins;
+    values.forEach(function (v) {
+      var i = Math.min(nBins - 1, Math.floor((v - lo) / w));
+      bins[i]++;
+    });
+    var maxC = Math.max.apply(null, bins);
+    var parts = [];
+    for (var i = 0; i < nBins; i++) {
+      var x = M.l + i * (W - M.l - M.r) / nBins;
+      var bw = (W - M.l - M.r) / nBins - 1;
+      var bh = (bins[i] / maxC) * (H - M.t - M.b);
+      parts.push('<rect class="bar" x="' + x + '" y="' + (H - M.b - bh) + '" width="' + bw + '" height="' + bh + '"/>');
+    }
+    parts.push('<line class="axis-line" x1="' + M.l + '" y1="' + (H - M.b) + '" x2="' + (W - M.r) + '" y2="' + (H - M.b) + '"/>');
+    for (var i = 0; i <= 4; i++) {
+      var vx = lo + (hi - lo) * i / 4;
+      var px = M.l + i * (W - M.l - M.r) / 4;
+      parts.push('<text class="tick-text" x="' + px + '" y="' + (H - M.b + 16) + '" text-anchor="middle">' + Math.round(vx).toLocaleString() + '</text>');
+    }
+    parts.push('<text class="axis-label" x="' + (W / 2) + '" y="' + (H - 6) + '" text-anchor="middle">tokens per paper</text>');
+    svg.innerHTML = parts.join("");
+  }
+
+  function drawProgBars() {
+    var metric = document.getElementById("pmetric").value;
+    var byProg = {};
+    Object.keys(data.papers).forEach(function (s) {
+      var p = data.papers[s];
+      var prog = programmeOf(p);
+      if (!byProg[prog]) byProg[prog] = [];
+      byProg[prog].push(paperValue(p, metric));
+    });
+    var rows = Object.keys(byProg).map(function (k) {
+      var arr = byProg[k];
+      var mean = arr.reduce(function (a, b) { return a + b; }, 0) / arr.length;
+      return { prog: k, mean: mean, n: arr.length };
+    }).sort(function (a, b) { return b.mean - a.mean; });
+    var max = Math.max.apply(null, rows.map(function (r) { return r.mean; }));
+    var el = document.getElementById("prog-bars");
+    el.innerHTML = rows.map(function (r) {
+      var w = max > 0 ? (r.mean / max * 100).toFixed(1) : 0;
+      return '<div class="row">' +
+        '<div class="name">' + esc(r.prog) + ' <span style="color: var(--muted);">(n=' + r.n + ')</span></div>' +
+        '<div class="bar"><div class="bar-fill" style="width: ' + w + '%"></div></div>' +
+        '<div class="val">' + r.mean.toFixed(2) + '</div>' +
+        '</div>';
+    }).join("");
+  }
+
+  function drawCompareBars(metricKey, containerId) {
+    if (!comparison) return;
+    var key = metricKey || document.getElementById("cmetric").value;
+    var rows = comparison.map(function (c) {
+      var v = (key === "tokens") ? c.total_tokens : (c.fingerprint[key] || 0);
+      return { label: c.label, kind: c.kind, v: v };
+    }).sort(function (a, b) { return b.v - a.v; });
+    var max = Math.max.apply(null, rows.map(function (r) { return r.v; }));
+    var el = document.getElementById(containerId || "compare-bars");
+    el.innerHTML = rows.map(function (r) {
+      var w = max > 0 ? (r.v / max * 100).toFixed(1) : 0;
+      var nameCls = r.kind === "self" ? "self" : (r.kind === "researcher" ? "comparison" : "");
+      var fillCls = r.kind === "self" ? "self" : (r.kind === "researcher" ? "comparison" : "");
+      return '<div class="row">' +
+        '<div class="name ' + nameCls + '">' + esc(r.label) + '</div>' +
+        '<div class="bar"><div class="bar-fill ' + fillCls + '" style="width: ' + w + '%"></div></div>' +
+        '<div class="val">' + r.v.toFixed(2) + '</div>' +
+        '</div>';
+    }).join("");
+  }
+
+  function drawCompareGrid() {
+    if (!comparison) return;
+    var grid = document.getElementById("compare-grid");
+    var metrics = ["hedging_per_1k", "assertion_per_1k", "empirical_per_1k", "theoretical_per_1k"];
+    grid.innerHTML = "";
+    metrics.forEach(function (m) {
+      var card = document.createElement("div");
+      card.innerHTML = '<div class="plot-sub" style="margin-bottom: 0.5em;"><b>' + esc(metricLabel(m)) + '</b></div>' +
+                       '<div class="bar-rows" id="grid-' + m + '"></div>';
+      grid.appendChild(card);
+      drawCompareBars(m, "grid-" + m);
+    });
+  }
+
+  function wirePlots() {
+    populateMetricSelects();
+    ["sx", "sy", "sc", "sov"].forEach(function (id) {
+      document.getElementById(id).addEventListener("change", drawScatter);
+    });
+    document.getElementById("pmetric").addEventListener("change", drawProgBars);
+    document.getElementById("cmetric").addEventListener("change", function () {
+      drawCompareBars();
+    });
+  }
+
+  // ---- Map (embedding) ----
+  var embedding = null;
+
+  function drawMap() {
+    if (!embedding) return;
+    var method = document.getElementById("mmethod").value;
+    var colourBy = document.getElementById("mcolor").value;
+    var sizeBy = document.getElementById("msize").value;
+    var showLabels = document.getElementById("mlabels").checked;
+    var coords = embedding[method];
+    if (!coords) return;
+    var papers = embedding.papers;
+    var W = 1080, H = 640, M = { t: 32, r: 32, b: 32, l: 200 };
+    // Compute extents
+    var xs = papers.map(function (p) { return coords[p.slug].x; });
+    var ys = papers.map(function (p) { return coords[p.slug].y; });
+    var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+    var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    var padX = (xmax - xmin) * 0.06; xmin -= padX; xmax += padX;
+    var padY = (ymax - ymin) * 0.06; ymin -= padY; ymax += padY;
+    var plotW = W - M.l - M.r, plotH = H - M.t - M.b;
+    function sx(x) { return M.l + (x - xmin) / (xmax - xmin) * plotW; }
+    function sy(y) { return H - M.b - (y - ymin) / (ymax - ymin) * plotH; }
+
+    // Token range for sizing
+    var tmin = Math.min.apply(null, papers.map(function (p) { return p.tokens; }));
+    var tmax = Math.max.apply(null, papers.map(function (p) { return p.tokens; }));
+    function radius(p) {
+      if (sizeBy === "uniform") return 5;
+      var t = Math.max(tmin, Math.min(tmax, p.tokens));
+      var f = (t - tmin) / Math.max(1, tmax - tmin);
+      return 3.5 + f * 8.5;
+    }
+
+    function colour(p) {
+      if (colourBy === "programme") return progColor(p.programme);
+      if (colourBy === "maturity") return maturityColor(p.maturity);
+      if (colourBy === "year") {
+        var y = parseInt((p.date || "2024").slice(0, 4), 10);
+        // 2024 -> blue, 2025 -> green, 2026 -> warm
+        var palette = { 2024: "#2c5f7c", 2025: "#3a6e5a", 2026: "#b07060" };
+        return palette[y] || "#6b6256";
+      }
+      return "var(--accent)";
+    }
+
+    var parts = [];
+    // Subtle grid
+    for (var i = 1; i < 5; i++) {
+      var fx = xmin + (xmax - xmin) * i / 5;
+      var fy = ymin + (ymax - ymin) * i / 5;
+      parts.push('<line class="gridline" x1="' + sx(fx) + '" y1="' + M.t + '" x2="' + sx(fx) + '" y2="' + (H - M.b) + '"/>');
+      parts.push('<line class="gridline" x1="' + M.l + '" y1="' + sy(fy) + '" x2="' + (W - M.r) + '" y2="' + sy(fy) + '"/>');
+    }
+    // Axes (light)
+    parts.push('<rect x="' + M.l + '" y="' + M.t + '" width="' + plotW + '" height="' + plotH + '" fill="none" stroke="var(--rule)" stroke-width="0.5"/>');
+
+    // Method label
+    parts.push('<text class="tick-text" x="' + (W - M.r) + '" y="' + (M.t - 10) + '" text-anchor="end" font-style="italic">' +
+               esc(method.toUpperCase()) + ' &middot; ' + papers.length + ' papers</text>');
+
+    // Legend (left margin)
+    var legend = {};
+    papers.forEach(function (p) {
+      var k = (colourBy === "programme") ? p.programme :
+              (colourBy === "maturity") ? p.maturity :
+              (colourBy === "year") ? (p.date || "?").slice(0, 4) : "all";
+      if (!legend[k]) legend[k] = { c: colour(p), n: 0 };
+      legend[k].n++;
+    });
+    var legendKeys = Object.keys(legend).sort();
+    legendKeys.forEach(function (k, i) {
+      var ly = M.t + 16 + i * 20;
+      parts.push('<rect x="20" y="' + (ly - 9) + '" width="12" height="12" fill="' + legend[k].c + '" stroke="var(--ink)" stroke-width="0.3"/>');
+      parts.push('<text class="legend-text" x="38" y="' + ly + '">' + esc(k) + ' (' + legend[k].n + ')</text>');
+    });
+
+    // Points
+    papers.forEach(function (p) {
+      var c = coords[p.slug];
+      var col = colour(p);
+      var r = radius(p);
+      parts.push('<circle class="point" cx="' + sx(c.x) + '" cy="' + sy(c.y) +
+                 '" r="' + r + '" fill="' + col + '" fill-opacity="0.6" stroke="' + col + '" stroke-width="1" data-slug="' + esc(p.slug) + '"/>');
+    });
+    // Labels (smaller, sparse)
+    if (showLabels) {
+      papers.forEach(function (p) {
+        var c = coords[p.slug];
+        // Only label if title is long enough to read
+        var lbl = p.slug.replace(/_/g, ' ').slice(0, 26);
+        parts.push('<text class="label" x="' + (sx(c.x) + radius(p) + 3) + '" y="' + (sy(c.y) + 3) + '" fill="var(--quote)" font-size="9">' +
+                   esc(lbl) + '</text>');
+      });
+    }
+
+    var svg = document.getElementById("mapsvg");
+    svg.innerHTML = parts.join("");
+
+    // Tooltips
+    var tip = document.getElementById("map-tooltip");
+    svg.querySelectorAll(".point").forEach(function (el) {
+      var slug = el.getAttribute("data-slug");
+      var p = papers.find(function (x) { return x.slug === slug; });
+      el.addEventListener("mouseenter", function () {
+        tip.innerHTML = '<div class="tt-title">' + esc(p.title) + '</div>' +
+          '<div class="tt-meta">' + esc(slug) + ' &middot; ' + esc(p.programme) + '</div>' +
+          '<div class="tt-meta">' + esc(p.date || "") + ' &middot; ' + p.tokens.toLocaleString() + ' tokens</div>';
+        tip.classList.add("visible");
+      });
+      el.addEventListener("mousemove", function (ev) {
+        var contRect = svg.parentElement.getBoundingClientRect();
+        tip.style.left = (ev.clientX - contRect.left + 12) + "px";
+        tip.style.top = (ev.clientY - contRect.top + 12) + "px";
+      });
+      el.addEventListener("mouseleave", function () { tip.classList.remove("visible"); });
+      el.addEventListener("click", function () {
+        setTab("paper"); selectPaper(slug);
+      });
+    });
+  }
+
+  function wireMap() {
+    ["mmethod", "mcolor", "msize", "mlabels"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("change", drawMap);
+    });
+  }
+
+  // ---- Force-directed similarity network ----
+  var netSim = null; // animation state
+  function drawNetwork() {
+    if (!sim || !data) return;
+    var topK = parseInt(document.getElementById("nedges").value, 10);
+    var colourBy = document.getElementById("ncolor").value;
+    var threshold = parseFloat(document.getElementById("nthreshold").value);
+    var showLabels = document.getElementById("nlabels").checked;
+    var W = 1080, H = 700;
+    var slugs = Object.keys(data.papers);
+    var nodes = slugs.map(function (s) {
+      var p = data.papers[s];
+      return {
+        slug: s,
+        title: p.meta.title,
+        programme: programmeOf(p),
+        maturity: p.meta.maturity,
+        tokens: p.meta.tokens,
+        r: Math.max(3, Math.min(11, Math.sqrt(p.meta.tokens) / 22)),
+        x: Math.random() * W * 0.8 + W * 0.1,
+        y: Math.random() * H * 0.8 + H * 0.1,
+        vx: 0, vy: 0,
+      };
+    });
+    var nodeById = {};
+    nodes.forEach(function (n) { nodeById[n.slug] = n; });
+    var edges = [];
+    slugs.forEach(function (s) {
+      var top = (sim[s] || []).slice(0, topK);
+      top.forEach(function (other) {
+        if (other.score < threshold) return;
+        if (!nodeById[other.slug]) return;
+        edges.push({ source: s, target: other.slug, score: other.score });
+      });
+    });
+    // Force simulation parameters
+    var iterations = 240;
+    var k_repel = 1100;
+    var k_attract = 0.06;
+    var k_centre = 0.012;
+    var damping = 0.78;
+    function step() {
+      // Repulsion (O(N^2) -- fine for ~100 nodes)
+      for (var i = 0; i < nodes.length; i++) {
+        for (var j = i + 1; j < nodes.length; j++) {
+          var dx = nodes[i].x - nodes[j].x;
+          var dy = nodes[i].y - nodes[j].y;
+          var d2 = dx * dx + dy * dy + 25;
+          var f = k_repel / d2;
+          var d = Math.sqrt(d2);
+          var fx = f * dx / d, fy = f * dy / d;
+          nodes[i].vx += fx; nodes[i].vy += fy;
+          nodes[j].vx -= fx; nodes[j].vy -= fy;
+        }
+      }
+      // Attraction via edges
+      edges.forEach(function (e) {
+        var a = nodeById[e.source], b = nodeById[e.target];
+        var dx = a.x - b.x, dy = a.y - b.y;
+        var d = Math.sqrt(dx * dx + dy * dy + 1);
+        var f = k_attract * d * (0.5 + e.score);
+        var fx = f * dx / d, fy = f * dy / d;
+        a.vx -= fx; a.vy -= fy;
+        b.vx += fx; b.vy += fy;
+      });
+      // Centre pull
+      nodes.forEach(function (n) {
+        n.vx += (W / 2 - n.x) * k_centre;
+        n.vy += (H / 2 - n.y) * k_centre;
+        n.vx *= damping; n.vy *= damping;
+        n.x += n.vx; n.y += n.vy;
+        // Clamp inside box
+        n.x = Math.max(20, Math.min(W - 20, n.x));
+        n.y = Math.max(20, Math.min(H - 20, n.y));
+      });
+    }
+    for (var k = 0; k < iterations; k++) step();
+
+    var parts = [];
+    // Edges
+    edges.forEach(function (e) {
+      var a = nodeById[e.source], b = nodeById[e.target];
+      var op = 0.15 + 0.6 * Math.min(1, e.score);
+      parts.push('<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y +
+                 '" stroke="var(--muted)" stroke-opacity="' + op.toFixed(2) +
+                 '" stroke-width="' + (0.5 + e.score * 1.3).toFixed(2) + '"/>');
+    });
+    // Nodes
+    nodes.forEach(function (n) {
+      var col = (colourBy === "programme") ? progColor(n.programme) : maturityColor(n.maturity);
+      parts.push('<circle cx="' + n.x + '" cy="' + n.y + '" r="' + n.r +
+                 '" fill="' + col + '" fill-opacity="0.8" stroke="var(--ink)" stroke-width="0.5" data-slug="' + esc(n.slug) +
+                 '" style="cursor: pointer;"/>');
+      if (showLabels) {
+        parts.push('<text x="' + (n.x + n.r + 2) + '" y="' + (n.y + 3) +
+                   '" fill="var(--quote)" font-family="SF Mono, Menlo, monospace" font-size="8">' +
+                   esc(n.slug.slice(0, 22)) + '</text>');
+      }
+    });
+    var svg = document.getElementById("netsvg");
+    svg.innerHTML = parts.join("");
+
+    document.getElementById("net-stats").textContent =
+      nodes.length + " nodes &middot; " + edges.length + " edges &middot; " +
+      "top-" + topK + " similar @ min cosine " + threshold;
+    document.getElementById("net-stats").innerHTML =
+      "<b>" + nodes.length + "</b> nodes &middot; <b>" + edges.length + "</b> edges &middot; " +
+      "top-" + topK + " similar @ min cosine " + threshold;
+
+    // Tooltips
+    var tip = document.getElementById("net-tooltip");
+    svg.querySelectorAll("circle[data-slug]").forEach(function (el) {
+      var slug = el.getAttribute("data-slug");
+      var n = nodeById[slug];
+      var nEdges = edges.filter(function (e) { return e.source === slug || e.target === slug; }).length;
+      el.addEventListener("mouseenter", function () {
+        tip.innerHTML = '<div class="tt-title">' + esc(n.title) + '</div>' +
+          '<div class="tt-meta">' + esc(slug) + ' &middot; ' + esc(n.programme) + '</div>' +
+          '<div class="tt-meta">' + n.tokens.toLocaleString() + ' tokens &middot; ' + nEdges + ' edges</div>';
+        tip.classList.add("visible");
+      });
+      el.addEventListener("mousemove", function (ev) {
+        var contRect = svg.parentElement.getBoundingClientRect();
+        tip.style.left = (ev.clientX - contRect.left + 12) + "px";
+        tip.style.top = (ev.clientY - contRect.top + 12) + "px";
+      });
+      el.addEventListener("mouseleave", function () { tip.classList.remove("visible"); });
+      el.addEventListener("click", function () { setTab("paper"); selectPaper(slug); });
+    });
+  }
+  function wireNetwork() {
+    ["nedges", "ncolor", "nthreshold", "nlabels"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("change", drawNetwork);
+    });
+    document.getElementById("nresim").addEventListener("click", drawNetwork);
+  }
+
+  // ---- Timeline ----
+  function drawTimeline() {
+    if (!data) return;
+    var sizeKey = document.getElementById("tsize").value;
+    var showLabels = document.getElementById("tlabels").checked;
+    var W = 1080, H = 640, M = { t: 32, r: 30, b: 60, l: 200 };
+    var slugs = Object.keys(data.papers);
+    var papers = slugs.map(function (s) {
+      var p = data.papers[s];
+      var date = p.meta.date_iso || "2024-06-01";
+      return {
+        slug: s, title: p.meta.title, programme: programmeOf(p),
+        maturity: p.meta.maturity, tokens: p.meta.tokens,
+        date: date, fp: p.fingerprint,
+      };
+    });
+    papers.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    // Build lanes per programme (sorted by paper count desc)
+    var byProg = {};
+    papers.forEach(function (p) {
+      if (!byProg[p.programme]) byProg[p.programme] = [];
+      byProg[p.programme].push(p);
+    });
+    var progs = Object.keys(byProg).sort(function (a, b) { return byProg[b].length - byProg[a].length; });
+    var laneH = (H - M.t - M.b) / progs.length;
+
+    // Date scaling
+    function toDate(s) { return new Date(s).getTime(); }
+    var dmin = toDate(papers[0].date);
+    var dmax = toDate(papers[papers.length - 1].date);
+    function sx(d) { return M.l + (toDate(d) - dmin) / (dmax - dmin) * (W - M.l - M.r); }
+
+    // Size scale
+    function sizeOf(p) {
+      if (sizeKey === "uniform") return 5;
+      if (sizeKey === "tokens") return 3 + Math.sqrt(p.tokens) / 18;
+      return 3 + (p.fp[sizeKey] || 0) * 0.7;
+    }
+
+    var parts = [];
+    // Grid: year ticks
+    var startY = new Date(dmin).getFullYear();
+    var endY = new Date(dmax).getFullYear();
+    for (var y = startY; y <= endY + 1; y++) {
+      for (var q = 0; q < 4; q++) {
+        var d = new Date(y, q * 3, 1).getTime();
+        if (d < dmin || d > dmax) continue;
+        var px = M.l + (d - dmin) / (dmax - dmin) * (W - M.l - M.r);
+        parts.push('<line x1="' + px + '" y1="' + M.t + '" x2="' + px + '" y2="' + (H - M.b) +
+                   '" stroke="var(--rule)" stroke-width="0.5" stroke-dasharray="2 4"/>');
+        var label = (q === 0) ? "" + y : "Q" + (q + 1);
+        parts.push('<text x="' + px + '" y="' + (H - M.b + 14) + '" text-anchor="middle" font-family="SF Mono, Menlo, monospace" font-size="9" fill="var(--muted)">' + label + '</text>');
+      }
+    }
+    // Lane backgrounds + labels
+    progs.forEach(function (prog, i) {
+      var ly = M.t + i * laneH;
+      if (i % 2 === 0) {
+        parts.push('<rect x="' + M.l + '" y="' + ly + '" width="' + (W - M.l - M.r) + '" height="' + laneH +
+                   '" fill="rgba(0,0,0,0.018)"/>');
+      }
+      parts.push('<text x="' + (M.l - 8) + '" y="' + (ly + laneH / 2 + 3) +
+                 '" text-anchor="end" font-family="SF Mono, Menlo, monospace" font-size="11" fill="var(--ink)">' +
+                 esc(prog) + ' (' + byProg[prog].length + ')</text>');
+    });
+
+    // Points
+    var jitter = 0.55;
+    papers.forEach(function (p) {
+      var laneIdx = progs.indexOf(p.programme);
+      var ly = M.t + laneIdx * laneH + laneH / 2;
+      // Small vertical jitter from hash of slug
+      var hash = 0;
+      for (var i = 0; i < p.slug.length; i++) hash = (hash * 31 + p.slug.charCodeAt(i)) & 0xffff;
+      var jy = ly + (((hash % 100) / 100) - 0.5) * laneH * jitter;
+      var col = progColor(p.programme);
+      var r = sizeOf(p);
+      parts.push('<circle cx="' + sx(p.date) + '" cy="' + jy + '" r="' + r +
+                 '" fill="' + col + '" fill-opacity="0.75" stroke="' + col + '" stroke-width="1" data-slug="' + esc(p.slug) +
+                 '" style="cursor: pointer;"/>');
+      if (showLabels) {
+        parts.push('<text x="' + (sx(p.date) + r + 2) + '" y="' + (jy + 2.5) +
+                   '" fill="var(--quote)" font-family="SF Mono, Menlo, monospace" font-size="8">' +
+                   esc(p.slug.slice(0, 20)) + '</text>');
+      }
+    });
+
+    var svg = document.getElementById("timesvg");
+    svg.innerHTML = parts.join("");
+    document.getElementById("time-stats").innerHTML =
+      "<b>" + papers.length + "</b> papers &middot; <b>" + progs.length + "</b> programmes &middot; " +
+      "range: <b>" + papers[0].date + "</b> &rarr; <b>" + papers[papers.length - 1].date + "</b>";
+
+    var tip = document.getElementById("time-tooltip");
+    svg.querySelectorAll("circle[data-slug]").forEach(function (el) {
+      var slug = el.getAttribute("data-slug");
+      var p = papers.find(function (x) { return x.slug === slug; });
+      el.addEventListener("mouseenter", function () {
+        tip.innerHTML = '<div class="tt-title">' + esc(p.title) + '</div>' +
+          '<div class="tt-meta">' + esc(slug) + ' &middot; ' + esc(p.programme) + '</div>' +
+          '<div class="tt-meta">' + esc(p.date) + ' &middot; ' + p.tokens.toLocaleString() + ' tokens &middot; ' + esc(p.maturity) + '</div>';
+        tip.classList.add("visible");
+      });
+      el.addEventListener("mousemove", function (ev) {
+        var contRect = svg.parentElement.getBoundingClientRect();
+        tip.style.left = (ev.clientX - contRect.left + 12) + "px";
+        tip.style.top = (ev.clientY - contRect.top + 12) + "px";
+      });
+      el.addEventListener("mouseleave", function () { tip.classList.remove("visible"); });
+      el.addEventListener("click", function () { setTab("paper"); selectPaper(slug); });
+    });
+  }
+  function wireTimeline() {
+    ["tsize", "tlabels"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("change", drawTimeline);
+    });
+  }
+
+  // ---- Heatmap (programme x dimension) ----
+  function drawHeatmap() {
+    if (!data) return;
+    var dims = ["hedging_per_1k", "assertion_per_1k", "empirical_per_1k",
+                "theoretical_per_1k", "critical_per_1k", "quant_per_1k"];
+    var dimLabels = ["hedging", "assertion", "empirical", "theoretical", "critical", "quantitative"];
+    var byProg = {};
+    Object.keys(data.papers).forEach(function (s) {
+      var p = data.papers[s];
+      var prog = programmeOf(p);
+      if (!byProg[prog]) byProg[prog] = [];
+      byProg[prog].push(p.fingerprint);
+    });
+    var progs = Object.keys(byProg).sort();
+    // Compute means
+    var matrix = progs.map(function (prog) {
+      return dims.map(function (d) {
+        var vals = byProg[prog].map(function (fp) { return fp[d] || 0; });
+        return vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+      });
+    });
+    // Global max for color scaling per column (relative within each dimension)
+    var colMax = dims.map(function (_, j) {
+      return Math.max.apply(null, matrix.map(function (row) { return row[j]; }));
+    });
+
+    var html = '<table style="width: 100%; border-collapse: collapse; font-family: Iowan Old Style, Georgia, serif;">';
+    html += '<thead><tr><th style="text-align: left; padding: 0.5em 0.7em; font-variant: small-caps; letter-spacing: 0.06em; font-size: 0.8em; color: var(--muted); border-bottom: 1px solid var(--rule);">programme</th>';
+    dimLabels.forEach(function (lbl) {
+      html += '<th style="text-align: center; padding: 0.5em 0.7em; font-variant: small-caps; letter-spacing: 0.06em; font-size: 0.8em; color: var(--muted); border-bottom: 1px solid var(--rule);">' + esc(lbl) + '</th>';
+    });
+    html += '<th style="text-align: right; padding: 0.5em 0.7em; font-variant: small-caps; letter-spacing: 0.06em; font-size: 0.8em; color: var(--muted); border-bottom: 1px solid var(--rule);">n</th></tr></thead><tbody>';
+    progs.forEach(function (prog, i) {
+      html += '<tr>';
+      html += '<td style="padding: 0.4em 0.7em; font-family: SF Mono, Menlo, monospace; font-size: 0.85em; color: ' + progColor(prog) + '; font-weight: 600; border-bottom: 1px dotted var(--rule);">' + esc(prog) + '</td>';
+      matrix[i].forEach(function (v, j) {
+        var frac = colMax[j] > 0 ? v / colMax[j] : 0;
+        // Color: lerp from cream to accent
+        var alpha = 0.07 + frac * 0.78;
+        var bg = "rgba(44, 95, 124, " + alpha.toFixed(2) + ")";
+        var textCol = frac > 0.55 ? "#fffdf8" : "var(--ink)";
+        html += '<td style="padding: 0.4em 0.7em; text-align: center; background: ' + bg + '; color: ' + textCol +
+                '; font-family: SF Mono, Menlo, monospace; font-size: 0.9em; font-weight: 600; border-bottom: 1px dotted var(--rule);" title="' +
+                esc(prog) + ' / ' + esc(dimLabels[j]) + ' = ' + v.toFixed(2) + ' (n=' + byProg[prog].length + ')">' +
+                v.toFixed(1) + '</td>';
+      });
+      html += '<td style="padding: 0.4em 0.7em; text-align: right; font-family: SF Mono, Menlo, monospace; font-size: 0.85em; color: var(--muted); border-bottom: 1px dotted var(--rule);">' +
+              byProg[prog].length + '</td>';
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    document.getElementById("heatmap-table").innerHTML = html;
+
+    // Distinctive vocab per programme (top distinctive words aggregated)
+    var distVocab = {};
+    progs.forEach(function (prog) { distVocab[prog] = {}; });
+    Object.keys(data.papers).forEach(function (s) {
+      var p = data.papers[s];
+      var prog = programmeOf(p);
+      (p.distinctive || []).forEach(function (kw) {
+        distVocab[prog][kw.term] = (distVocab[prog][kw.term] || 0) + kw.tfidf;
+      });
+    });
+    var fpHtml = "";
+    progs.forEach(function (prog) {
+      var terms = Object.keys(distVocab[prog]).map(function (t) {
+        return { term: t, score: distVocab[prog][t] };
+      }).sort(function (a, b) { return b.score - a.score; }).slice(0, 8);
+      var maxScore = Math.max.apply(null, terms.map(function (t) { return t.score; })) || 1;
+      fpHtml += '<div class="row" style="grid-template-columns: 180px 1fr; align-items: start; margin-bottom: 0.7em;">';
+      fpHtml += '<div class="name" style="color: ' + progColor(prog) + '; font-weight: 600;">' + esc(prog) + '</div>';
+      fpHtml += '<div style="display: flex; flex-wrap: wrap; gap: 0.3em;">';
+      terms.forEach(function (t) {
+        var fontSize = 0.74 + (t.score / maxScore) * 0.32;
+        fpHtml += '<span style="font-family: SF Mono, Menlo, monospace; font-size: ' + fontSize.toFixed(2) + 'em; padding: 0.15em 0.55em; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; color: var(--ink);">' +
+                  esc(t.term) + '</span>';
+      });
+      fpHtml += '</div></div>';
+    });
+    document.getElementById("prog-fingerprint").innerHTML = fpHtml;
+  }
+
+  // ---- Load ----
+  var comparison = null;
+  Promise.all([
+    fetch("assets/corpus_analysis.json").then(function (r) { return r.json(); }),
+    fetch("assets/corpus_similarity.json").then(function (r) { return r.json(); }),
+    fetch("assets/corpus_keyword_index.json").then(function (r) { return r.json(); }),
+    fetch("assets/comparison_corpora.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    fetch("assets/corpus_embedding.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+  ]).then(function (xs) {
+    data = xs[0]; sim = xs[1]; index = xs[2]; comparison = xs[3]; embedding = xs[4];
+    document.querySelector("header .subtitle").innerHTML =
+      "TF-IDF keywords, rhetorical fingerprints, and cross-paper similarity across <b>" +
+      data.summary.n_papers + "</b> preprints &middot; <b>" + data.summary.n_tokens.toLocaleString() +
+      "</b> tokens analyzed &middot; vocab <b>" + data.summary.vocab_size.toLocaleString() + "</b>" +
+      (comparison ? " &middot; comparing against <b>" + (comparison.length - 1) + "</b> external baselines" : "");
+    var status = document.getElementById("q-status");
+    status.textContent = "type to search the corpus vocabulary (" + data.summary.vocab_size.toLocaleString() + " terms)";
+    renderPaperList("");
+    var first = Object.keys(data.papers).sort(function (a, b) {
+      return data.papers[a].meta.title.localeCompare(data.papers[b].meta.title);
+    })[0];
+    if (first) selectPaper(first);
+    renderLeaderboard();
+    wirePlots();
+    drawScatter();
+    drawHist();
+    drawProgBars();
+    if (comparison) {
+      drawCompareBars();
+      drawCompareGrid();
+    }
+    if (embedding) {
+      wireMap();
+      drawMap();
+    }
+    if (sim) {
+      wireNetwork();
+      drawNetwork();
+    }
+    wireTimeline();
+    drawTimeline();
+    drawHeatmap();
+  }).catch(function (e) {
+    document.getElementById("paper-detail").innerHTML =
+      '<div class="empty">Failed to load corpus analysis: ' + esc(e.message) + '</div>';
+  });
+})();
+</script>
+
+</body>
+</html>

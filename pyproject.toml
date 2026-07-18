@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "corpus-lens"
+version = "0.1.0"
+description = "Drop-in TF-IDF + rhetorical-fingerprint + embedding analysis for any research corpus, with a static-HTML dashboard."
+readme = "README.md"
+authors = [{ name = "Abhishek Shivakumar" }]
+license = { text = "MIT" }
+requires-python = ">=3.9"
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Text Processing :: Linguistic",
+]
+
+# Core has zero hard dependencies -- stdlib only.
+dependencies = []
+
+[project.optional-dependencies]
+# Embeddings require numpy + sklearn; UMAP and PaCMAP are pure-Python deps on top.
+embed = ["numpy>=1.20", "scikit-learn>=1.0", "umap-learn>=0.5", "pacmap>=0.7"]
+# PDF extraction
+pdf = ["pypdf>=4.0"]
+# Everything
+all = ["numpy>=1.20", "scikit-learn>=1.0", "umap-learn>=0.5", "pacmap>=0.7", "pypdf>=4.0"]
+# Dev/test
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+"corpus-lens" = "corpuslens.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/godofecht/corpus-lens"
+Documentation = "https://github.com/godofecht/corpus-lens/blob/main/README.md"
+Issues = "https://github.com/godofecht/corpus-lens/issues"
+
+[tool.setuptools]
+packages = ["corpuslens"]
+include-package-data = true
+
+[tool.setuptools.package-data]
+corpuslens = ["../templates/*.html"]
