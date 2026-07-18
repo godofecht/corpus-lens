@@ -19,16 +19,15 @@ The whole suite runs offline. The core has no required dependencies, so the defa
   test should encode the case that was wrong.
 - **One concern per pull request.** Two unrelated fixes are easier to review as
   two pull requests.
-- **Match the surrounding style.** Comments explain why, since the code already
-  says what.
+- **Match the surrounding style.** Comments state rationale; the code states behaviour.
 
 Run `ruff check .` before pushing. CI runs the suite on Python 3.9, 3.11 and 3.13,
 so avoid syntax newer than 3.9.
 
 ## Reporting a bug
 
-Include the input that triggered it, what you expected, and what happened. For
-corpus-lens, a minimal reproducing input is worth more than a description of it.
+Include the input that triggered it, the expected result, and the observed result.
+Attach a minimal reproducing input where possible.
 
 ## Scope
 

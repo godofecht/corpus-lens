@@ -1,6 +1,6 @@
 # corpus-lens
 
-**Drop-in TF-IDF + rhetorical-fingerprint + embedding analysis for any research corpus, with a static-HTML dashboard.**
+TF-IDF keywords, rhetorical fingerprints, pairwise similarity and 2D embeddings over a directory of documents, rendered to a static HTML dashboard.
 
 You have a folder of papers, blog posts, working notes, lecture transcripts, or any other writing. You want to know:
 
