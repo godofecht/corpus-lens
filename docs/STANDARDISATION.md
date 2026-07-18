@@ -200,7 +200,7 @@ Always ISO 8601: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`. The dashboard rounds to
 
 ## What `corpus-lens` does *not* standardise
 
-- Bibliographic metadata (use [`citeverify`](https://research.abhishek-shivakumar.com/citeverify/) for citation verification)
+- Bibliographic metadata (use [`citeverify`](https://pypi.org/project/citeverify/) for citation verification)
 - Author identity / disambiguation
 - Code dependencies / artefact archival
 - Peer review / editorial process
